@@ -36,6 +36,10 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
+    # CHAM-OPEN-VAC：固化只认已结案批集合（同事务校验，防假绿）
+    from services.chamber_guard import ensure_batch_closed
+    with connect() as gate_conn:
+        ensure_batch_closed(gate_conn, str(data["batch_no"]), "固化温区")
     cols = ['zone_no', 'batch_no', 'hold_c', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)

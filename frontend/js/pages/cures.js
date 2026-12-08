@@ -7,6 +7,8 @@
     PV.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "note"]);
     const sum = await PV.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    // 固化水线：统一读引用，未结案批红色挡下而非假绿
+    await PV.renderCurePipeline(document.getElementById("cure-pipeline"));
   }
   function bind() {
     PV.wireChrome();

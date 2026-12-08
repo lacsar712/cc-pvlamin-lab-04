@@ -107,6 +107,27 @@ CREATE TABLE IF NOT EXISTS audit_log(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   table_name TEXT, row_id INTEGER, action TEXT, detail TEXT, actor TEXT, created_at TEXT
 );
+-- 旁路账册：未结案批抢真空的意图双写两轨影子段票（intent/shadow），主真空段表不改
+CREATE TABLE IF NOT EXISTS vacuum_shadow_ticket(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_no TEXT NOT NULL,
+  track TEXT NOT NULL,
+  vac_no TEXT NOT NULL,
+  batch_no TEXT NOT NULL,
+  mbar REAL NOT NULL,
+  status TEXT NOT NULL,
+  note TEXT,
+  actor TEXT,
+  lifecycle TEXT NOT NULL DEFAULT 'pending',
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT,
+  updated_at TEXT
+);
+-- 同批仅允许一路正式真空入库（并发抢登记的库级闸门）
+CREATE UNIQUE INDEX IF NOT EXISTS idx_vacuum_segment_batch_unique
+  ON vacuum_segment(batch_no);
+CREATE INDEX IF NOT EXISTS idx_shadow_ticket_batch
+  ON vacuum_shadow_ticket(batch_no);
 """
 
 
@@ -116,8 +137,11 @@ def now_iso() -> str:
 
 def connect() -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
+    # 并发会话抢登记：写串行化 + 忙等，避免 "database is locked" 假错
+    conn.execute("PRAGMA busy_timeout=10000")
+    conn.execute("PRAGMA journal_mode=WAL")
     return conn
 
 

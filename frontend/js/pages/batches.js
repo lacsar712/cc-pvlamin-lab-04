@@ -7,10 +7,28 @@
     PV.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "note"]);
     const sum = await PV.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    // 腔门占用塔：表内逐批亮灯，未结案常亮占用
+    const gate = document.getElementById("chamber-lamp-row");
+    if (gate) {
+      const items = rows.items || [];
+      gate.innerHTML = items.slice(0, 12).map(r => {
+        const occupied = r.status !== "已完成";
+        return `<span class="lamp ${occupied ? "occupied" : "closed"}" title="${r.batch_no} · ${r.status}">
+          <span class="dot"></span>${r.batch_no}</span>`;
+      }).join("") || '<span class="muted">暂无层压批</span>';
+    }
   }
   function bind() {
     PV.wireChrome();
     document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => PV.flash(e, true));
+    const btnChamber = document.getElementById("btn-chamber");
+    if (btnChamber) {
+      btnChamber.onclick = () => {
+        const bn = document.getElementById("chamber-batch").value.trim();
+        PV.renderChamberCard(document.getElementById("chamber-card"), bn)
+          .catch((e) => PV.flash(e, true));
+      };
+    }
     document.getElementById("action-form").onsubmit = async (e) => {
       e.preventDefault();
       try {

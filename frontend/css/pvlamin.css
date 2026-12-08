@@ -32,3 +32,24 @@ th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .main-pad{padding-bottom:72px}
 .brand{font-weight:700;color:var(--accent);margin-right:8px}
 
+/* CHAM-OPEN-VAC 腔门门闩 */
+.lamp{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);font-size:13px;font-weight:600}
+.lamp .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.lamp.occupied{border-color:#d08a5a;color:#d08a5a}
+.lamp.occupied .dot{background:#d08a5a;box-shadow:0 0 8px #d08a5a;animation:lampblink 1.2s infinite}
+.lamp.closed{border-color:var(--accent);color:var(--accent)}
+.lamp.closed .dot{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+@keyframes lampblink{50%{opacity:.25}}
+.gate-note{border:1px solid #d08a5a;border-radius:8px;padding:8px 10px;margin:8px 0;color:#e8b58e;background:#5a2a2a55;font-size:13px}
+.gate-note.ok{border-color:var(--accent);color:var(--accent);background:#1d3a4a55}
+.mirror{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px}
+.mirror .lane{border:1px dashed var(--line);border-radius:10px;padding:10px}
+.mirror .lane h3{margin:0 0 6px;font-size:13px;color:var(--muted)}
+.badge{display:inline-block;min-width:22px;text-align:center;padding:1px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;margin-left:6px}
+.badge.formal{border-color:var(--accent);color:var(--accent)}
+.badge.shadow{border-color:#d08a5a;color:#d08a5a}
+.pipeline-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 6px;border-bottom:1px solid var(--line);font-size:13px}
+.pipeline-row .go{color:var(--accent);font-weight:700}
+.pipeline-row .hold{color:#d08a5a;font-weight:700}
+.ticket-tag{display:inline-block;padding:1px 7px;border-radius:6px;border:1px solid #d08a5a;color:#d08a5a;font-size:11px;margin:2px}
+

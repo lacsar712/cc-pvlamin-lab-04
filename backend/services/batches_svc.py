@@ -66,12 +66,31 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
             "UPDATE lamin_batch SET status=?, updated_at=? WHERE id=?",
             (status, now_iso(), item_id),
         )
+        # 结案血缘边同事务：该批 pending 影子段票沉只读归档，主真空段表不动
+        archived = 0
+        if status == "已完成":
+            from services.chamber_guard import archive_pending_shadow
+            archived = archive_pending_shadow(conn, old["batch_no"])
         conn.commit()
     audit("lamin_batch", item_id, "status", transition_note("lamin_batch", str(old.get("status")), status), actor)
+    if archived:
+        audit(
+            "vacuum_shadow_ticket",
+            item_id,
+            "archive",
+            f"CHAM-OPEN-VAC 层压结案 batch={old['batch_no']} 影子票归档 {archived} 条",
+            actor,
+        )
     item = get_item(item_id)
     if not item:
         raise ValueError("记录不存在")
     return item
+
+
+def chamber_card(batch_no: str) -> dict[str, Any]:
+    """层压详情卡门闩视图（占用灯/阻挡说明/候审影子票）。"""
+    from services.chamber_guard import batch_chamber_card
+    return batch_chamber_card(batch_no)
 
 
 def search_keyword(kw: str) -> list[dict[str, Any]]:

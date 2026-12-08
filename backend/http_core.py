@@ -129,6 +129,36 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
 
+    # CHAM-OPEN-VAC 门闩只读视图（占用塔/候审分镜/固化水线/跨表血缘）
+    if method == "GET" and path == "/api/gate/chamber-card":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services.chamber_guard import batch_chamber_card
+        return json_bytes(batch_chamber_card(req.query.get("batch_no") or "")) + (None, None, None)
+    if method == "GET" and path == "/api/gate/cure-pipeline":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services.chamber_guard import cure_pipeline
+        return json_bytes(cure_pipeline()) + (None, None, None)
+    if method == "GET" and path == "/api/gate/lineage":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services.chamber_guard import lineage
+        return json_bytes(lineage(req.query.get("batch_no") or "")) + (None, None, None)
+    if method == "GET" and path == "/api/gate/shadow-tickets":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services.chamber_guard import list_shadow_tickets
+        return json_bytes({"items": list_shadow_tickets(req.query.get("batch_no") or None)}) + (None, None, None)
+
     from services import API_MAP
     for slug, modname in API_MAP.items():
         base = f"/api/{slug}"
@@ -155,7 +185,9 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             try:
                 item = svc.create_item(body or {}, u["username"])
             except ValueError as e:
-                return json_bytes({"error": str(e)}, 400) + (None, None, None)
+                from services.chamber_guard import ChamberOpenVacError
+                code = 409 if isinstance(e, ChamberOpenVacError) else 400
+                return json_bytes({"error": str(e)}, code) + (None, None, None)
             return json_bytes({"item": item}) + (None, None, None)
         if path.startswith(base + "/") and path.endswith("/status") and method == "POST":
             try:

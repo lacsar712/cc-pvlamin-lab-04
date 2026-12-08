@@ -33,24 +33,10 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
     data["mbar"] = float(data["mbar"])
-    data["created_at"] = now_iso()
-    data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
-    cols = ['vac_no', 'batch_no', 'mbar', 'status', 'note', 'actor', 'created_at', 'updated_at']
-    values = [data.get(c) for c in cols]
-    ph = ", ".join("?" for _ in cols)
-    with connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO vacuum_segment (" + ", ".join(cols) + ") VALUES (" + ph + ")",
-            values,
-        )
-        conn.commit()
-        item_id = int(cur.lastrowid)
-    audit("vacuum_segment", item_id, "create", "抽真空段写入", actor)
-    item = get_item(item_id)
-    if not item:
-        raise ValueError("写入后读取失败")
-    return item
+    # CHAM-OPEN-VAC 门闩：未结案全拒并旁路双写；结案批同批唯一约束兜底并发
+    from services.chamber_guard import register_formal_vacuum
+    return register_formal_vacuum(data, data["actor"])
 
 
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
@@ -88,7 +74,18 @@ def summarize() -> dict[str, Any]:
     for r in rows:
         st = str(r.get("status") or "未知")
         by[st] = by.get(st, 0) + 1
-    return {"title": "抽真空段", "total": len(rows), "by_status": by}
+    # 影子票独立计数，绝不并入正式 total
+    with connect() as conn:
+        shadow_total = conn.execute(
+            "SELECT COUNT(*) AS c FROM vacuum_shadow_ticket"
+        ).fetchone()["c"]
+    return {
+        "title": "抽真空段",
+        "total": len(rows),
+        "formal_total": len(rows),
+        "shadow_total": int(shadow_total),
+        "by_status": by,
+    }
 
 
 def page_bundle() -> dict[str, Any]:

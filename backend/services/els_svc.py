@@ -36,6 +36,10 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
+    # CHAM-OPEN-VAC：EL 工位不得挂靠未结案批
+    from services.chamber_guard import ensure_batch_closed
+    with connect() as gate_conn:
+        ensure_batch_closed(gate_conn, str(data["batch_no"]), "EL检测")
     cols = ['el_no', 'batch_no', 'dark_pct', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)

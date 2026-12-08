@@ -92,6 +92,67 @@ window.PV = {
     bar.classList.remove("hidden");
     bar.classList.toggle("err", !!err);
     bar.textContent = String(msg && msg.message ? msg.message : msg);
+  },
+  /* ---- CHAM-OPEN-VAC 腔门门闩共享组件 ---- */
+  gateLamp(card) {
+    const occupied = card && card.occupied === true;
+    const cls = occupied ? "lamp occupied" : "lamp closed";
+    const txt = occupied ? "腔门占用未灭 · 未结案" : "腔门已灭 · 已结案";
+    return `<span class="${cls}"><span class="dot"></span>${txt}</span>`;
+  },
+  gateBlockers(card) {
+    const bs = (card && card.blockers) || [];
+    if (!bs.length) return '<div class="gate-note ok">CHAM-OPEN-VAC：门闩放行，正式真空写口开放</div>';
+    return bs.map(t => `<div class="gate-note">${t}</div>`).join("");
+  },
+  async renderChamberCard(el, batchNo) {
+    if (!el || !batchNo) return;
+    const card = await this.get("/api/gate/chamber-card?batch_no=" + encodeURIComponent(batchNo));
+    el.innerHTML =
+      `<p>${this.gateLamp(card)} <span class="badge formal">正式真空 ${card.formal_vacuum_count}</span>` +
+      `<span class="badge shadow">影子段票 ${card.shadow_ticket_count}</span></p>` +
+      this.gateBlockers(card) +
+      (card.shadow_tickets || []).map(t =>
+        `<span class="ticket-tag">${t.track} · ${t.vac_no} · ${t.lifecycle}</span>`).join("");
+  },
+  async renderVacuumMirror(el) {
+    if (!el) return;
+    const [sum, shadow] = await Promise.all([
+      this.get("/api/vacuums/summary"),
+      this.get("/api/gate/shadow-tickets")
+    ]);
+    const items = shadow.items || [];
+    const pending = items.filter(t => t.archived === 0);
+    const archived = items.filter(t => t.archived === 1);
+    el.innerHTML = '<div class="mirror">' +
+      `<div class="lane"><h3>正式真空段（vacuum_segment 主表）</h3>
+         <span class="badge formal">正式计数 ${sum.formal_total ?? sum.total}</span>
+         <p class="muted">未结案批零增；影子票不计入</p></div>` +
+      `<div class="lane"><h3>候审影子分镜 · 待归档</h3>
+         <span class="badge shadow">pending ${pending.length}</span>
+         <div>${pending.map(t => `<span class="ticket-tag">${t.track} · ${t.batch_no} · ${t.vac_no}</span>`).join("") || '<span class="muted">无</span>'}</div></div>` +
+      `<div class="lane"><h3>影子只读归档（结案沉档）</h3>
+         <span class="badge shadow">archived ${archived.length}</span>
+         <div>${archived.slice(0, 12).map(t => `<span class="ticket-tag">${t.track} · ${t.batch_no}</span>`).join("") || '<span class="muted">无</span>'}</div></div>` +
+      '</div>';
+  },
+  async renderCurePipeline(el) {
+    if (!el) return;
+    const pipe = await this.get("/api/gate/cure-pipeline");
+    const rows = (pipe.rows || []).map(r => {
+      const state = r.can_enter_cure
+        ? '<span class="go">可进温区</span>'
+        : '<span class="hold">腔门挡下 · 禁假绿</span>';
+      const reasons = (r.reasons || []).map(x => `<div class="muted">${x}</div>`).join("");
+      return `<div class="pipeline-row">
+        <strong>${r.batch_no}</strong>
+        <span class="muted">[${r.batch_status}]</span>
+        <span class="badge formal">正式真空 ${r.formal_vacuum_count}</span>
+        <span class="badge shadow">影子 ${r.shadow_ticket_count}</span>
+        ${state}${reasons}
+      </div>`;
+    }).join("");
+    el.innerHTML = `<p class="muted">读引用：${pipe.read_source}（结案前后同一套，禁混用）</p>` + rows;
   }
 };
 PV.wireChrome();

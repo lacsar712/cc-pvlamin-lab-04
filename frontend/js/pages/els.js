@@ -7,6 +7,16 @@
     PV.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "note"]);
     const sum = await PV.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    // EL 门闩提示与固化水线同口径，未结案批不可挂靠
+    const hint = document.getElementById("el-gate-hint");
+    if (hint) {
+      try {
+        const pipe = await PV.get("/api/gate/cure-pipeline");
+        const blocked = (pipe.rows || []).filter(r => !r.can_enter_cure);
+        hint.innerHTML = `同口径待挡批 <span class="badge shadow">${blocked.length}</span>：` +
+          blocked.slice(0, 8).map(r => `<span class="ticket-tag">${r.batch_no}</span>`).join("");
+      } catch (_) { /* 保留静态提示 */ }
+    }
   }
   function bind() {
     PV.wireChrome();

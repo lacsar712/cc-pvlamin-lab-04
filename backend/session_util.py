@@ -34,7 +34,14 @@ def _token_from(request) -> str | None:
     try:
         headers = request.headers
         if hasattr(headers, "get"):
-            return _norm_token(headers.get(TOKEN_HDR) or headers.get(TOKEN_HDR.lower()))
+            tok = _norm_token(headers.get(TOKEN_HDR) or headers.get(TOKEN_HDR.lower()))
+            if tok:
+                return tok
+            # WSGI 不保证头名大小写：做一次大小写不敏感兜底
+            if hasattr(headers, "items"):
+                for k, v in headers.items():
+                    if str(k).lower() == TOKEN_HDR.lower():
+                        return _norm_token(v)
     except Exception:
         pass
     return None

@@ -7,6 +7,8 @@
     PV.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "note"]);
     const sum = await PV.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    // 候审分镜：正式轨与影子轨分列，影子永不入正式计数
+    await PV.renderVacuumMirror(document.getElementById("vacuum-mirror"));
   }
   function bind() {
     PV.wireChrome();
